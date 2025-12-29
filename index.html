@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>T.A.S.C</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{margin:0;font-family:Arial;background:#06192e;color:#cfe9ff}
+#login{display:flex;justify-content:center;align-items:center;height:100vh}
+.login-box{background:#081f36;border:1px solid #1e90ff;padding:25px;width:300px}
+input{width:100%;padding:7px;margin:6px 0;background:#06192e;border:1px solid #1e90ff;color:#cfe9ff}
+button{padding:7px;background:#1e90ff;border:none;cursor:pointer}
+#error{color:red;text-align:center}
+
+#dash{display:none}
+.top{display:flex;justify-content:space-between;align-items:center;padding:12px;background:#0b2a4a;border-bottom:2px solid #1e90ff}
+.nav{display:flex;background:#081f36;padding:10px}
+.nav button{margin-right:8px;background:none;border:1px solid #1e90ff;color:#cfe9ff;padding:5px 10px}
+.panel{display:none;padding:15px}
+.panel.active{display:block}
+ul{list-style:none;padding:0}
+li{background:#0b2a4a;margin:5px 0;padding:5px;border-left:3px solid #1e90ff}
+#map{height:350px;border:1px solid #1e90ff}
+.green{color:#00ff99}
+.logout{background:#ff4d4d;border:none;padding:6px 12px}
+canvas{background:#081f36;border:1px solid #1e90ff;margin-bottom:15px}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="login-box">
+    <h2>T.A.S.C LOGIN</h2>
+    <input id="u" placeholder="Username">
+    <input id="p" type="password" placeholder="Password">
+    <button onclick="login()">ACCESS</button>
+    <div id="error"></div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dash">
+
+<div class="top">
+  <b>T.A.S.C</b>
+  <div>
+    USER: <span id="user"></span> |
+    <span id="clock"></span>
+    <button class="logout" onclick="logout()">LOGOUT</button>
+  </div>
+</div>
+
+<div class="nav">
+  <button onclick="openTab('home')">HOME</button>
+  <button onclick="openTab('graphs')">LIVE GRAPHS</button>
+  <button onclick="openTab('mapTab')">LIVE MAP</button>
+  <button onclick="openTab('wanted')">MOST WANTED</button>
+  <button onclick="openTab('alerts')">ALERTS</button>
+  <button onclick="openTab('cases')">CASE FILES</button>
+</div>
+
+<!-- HOME -->
+<div id="home" class="panel active">
+  <h3>System Status</h3>
+  Network: <span class="green">ONLINE</span>
+</div>
+
+<!-- GRAPHS -->
+<div id="graphs" class="panel">
+  <h3>Live Threat Analytics</h3>
+  <canvas id="threatChart"></canvas>
+  <canvas id="networkChart"></canvas>
+</div>
+
+<!-- MAP -->
+<div id="mapTab" class="panel">
+  <h3>Live Surveillance Map</h3>
+  <div id="map"></div>
+</div>
+
+<!-- MOST WANTED -->
+<div id="wanted" class="panel">
+  <h3>Most Wanted</h3>
+  <ul id="wantedList"></ul>
+  <input id="wantedInput">
+  <button onclick="addItem('wanted')">ADD</button>
+</div>
+
+<!-- ALERTS -->
+<div id="alerts" class="panel">
+  <h3>Alerts</h3>
+  <ul id="alertList"></ul>
+  <input id="alertInput">
+  <button onclick="addItem('alerts')">ADD</button>
+</div>
+
+<!-- CASES -->
+<div id="cases" class="panel">
+  <h3>Case Files</h3>
+  <ul id="caseList"></ul>
+  <input id="caseInput">
+  <button onclick="addItem('cases')">ADD</button>
+</div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const users=["TASC01","TASC02","TASC03","TASC04"];
+let threatChart,networkChart,map;
+
+function login(){
+  if(users.includes(u.value) && p.value==="RED"){
+    login.style.display="none";
+    dash.style.display="block";
+    user.textContent=u.value;
+    loadData();
+    initMap();
+    initCharts();
+  } else error.textContent="ACCESS DENIED";
+}
+
+function logout(){
+  dash.style.display="none";
+  login.style.display="flex";
+  u.value=""; p.value="";
+}
+
+function openTab(id){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function addItem(type){
+  let input,list,key;
+  if(type==="wanted"){input=wantedInput;list=wantedList;key="wanted";}
+  if(type==="alerts"){input=alertInput;list=alertList;key="alerts";}
+  if(type==="cases"){input=caseInput;list=caseList;key="cases";}
+  if(input.value){
+    let li=document.createElement("li");
+    li.textContent=input.value;
+    list.appendChild(li);
+    localStorage.setItem(key,JSON.stringify([...list.children].map(l=>l.textContent)));
+    input.value="";
+  }
+}
+
+function loadData(){
+  ["wanted","alerts","cases"].forEach(k=>{
+    (JSON.parse(localStorage.getItem(k)||"[]")).forEach(d=>{
+      let li=document.createElement("li");
+      li.textContent=d;
+      document.getElementById(k+"List").appendChild(li);
+    });
+  });
+}
+
+setInterval(()=>clock.textContent=new Date().toLocaleTimeString(),1000);
+
+function initMap(){
+  map=L.map('map').setView([20,0],2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+  map.on('click',e=>L.circleMarker(e.latlng,{color:'red'}).addTo(map));
+}
+
+function initCharts(){
+  threatChart=new Chart(threatChartEl,{
+    type:'line',
+    data:{labels:[],datasets:[{label:'Threat Level',data:[],borderColor:'#ff4d4d'}]},
+    options:{responsive:true}
+  });
+  networkChart=new Chart(networkChartEl,{
+    type:'line',
+    data:{labels:[],datasets:[{label:'Network Load',data:[],borderColor:'#1e90ff'}]},
+    options:{responsive:true}
+  });
+
+  setInterval(()=>{
+    let t=new Date().toLocaleTimeString();
+    if(threatChart.data.labels.length>10){
+      threatChart.data.labels.shift();
+      threatChart.data.datasets[0].data.shift();
+      networkChart.data.labels.shift();
+      networkChart.data.datasets[0].data.shift();
+    }
+    threatChart.data.labels.push(t);
+    networkChart.data.labels.push(t);
+    threatChart.data.datasets[0].data.push(Math.floor(Math.random()*10)+1);
+    networkChart.data.datasets[0].data.push(Math.floor(Math.random()*100)+20);
+    threatChart.update();
+    networkChart.update();
+  },1000);
+}
+</script>
+
+</body>
+</html>
